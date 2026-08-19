@@ -1,0 +1,3 @@
+streamlit
+requests
+opencc-python-reimplemented
