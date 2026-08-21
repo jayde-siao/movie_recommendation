@@ -167,8 +167,23 @@ def get_recommendations(movie_id, source_movie):
     return recs
 
 
+# 根據分類盲盒隨機抽片
+def get_random_movie_by_genre(genre_id=None):
+    random_page = random.randint(1, 5)
+    if genre_id:
+        url = f"https://api.themoviedb.org/3/discover/movie?api_key={TMDB_API_KEY}&with_genres={genre_id}&language=zh-TW&page={random_page}"
+    else:
+        url = f"https://api.themoviedb.org/3/movie/popular?api_key={TMDB_API_KEY}&language=zh-TW&page={random_page}"
+
+    results = requests.get(url).json().get("results", [])
+    if results:
+        selected = random.choice(results)
+        return get_movie_details(selected["id"])
+    return None
+
+
 # ---------------------------------------------------------
-# 6. 警告視窗與詳細 Modal (確保在主邏輯前定義)
+# 6. 彈窗 (Dialogs)
 # ---------------------------------------------------------
 @st.dialog("WARNING")
 def show_warning_dialog():
@@ -185,11 +200,24 @@ def show_warning_dialog():
         st.rerun()
 
 
+@st.dialog("🎉 太棒了！", width="small")
+def show_selection_success_dialog(title):
+    st.markdown(
+        f"""
+        <div style="text-align: center; padding: 10px 0;">
+            <div style="font-size: 2.5rem; margin-bottom: 10px;">🍿</div>
+            <div style="font-size: 1.3rem; font-weight: bold; color: #F4EEDD; margin-bottom: 10px;">就決定是《{title}》了！</div>
+            <p style="color: #94A3B8; font-size: 0.95rem;">拿好爆米花，準備享受精彩的電影時光吧！</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 @st.dialog("FILM DETAILS", width="large")
 def show_movie_detail_modal(rec):
-    # 強制將彈窗標題改為純白色
     st.markdown(
-        f"<h2 style='color: #FFFFFF !important; font-size: 2rem !important; font-weight: bold !important; text-align: left !important; margin-bottom: 5px !important;'>🎬 {rec['title']}</h2>",
+        f'<div class="dialog-title-white">🎬 {rec["title"]}</div>',
         unsafe_allow_html=True,
     )
     if rec["original_title"] and rec["original_title"] != rec["title"]:
@@ -338,16 +366,90 @@ div[data-testid="stWidgetLabel"] label, p {
     text-transform: uppercase;
 }
 
-.poster-wrapper { position: relative; width: 100%; margin-bottom: 10px; }
-.poster-wrapper img { width: 100%; border-radius: 6px; display: block; }
+.poster-card-wrapper {
+    position: relative;
+    width: 100%;
+}
 
+.poster-container {
+    position: relative;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.poster-wrapper {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.poster-wrapper img {
+    width: 100%;
+    border-radius: 6px;
+    display: block;
+    transition: transform 0.3s ease, filter 0.3s ease;
+}
+
+.poster-wrapper:hover {
+    border-color: #FFD700 !important;
+    box-shadow: 0px 8px 24px rgba(255, 215, 0, 0.4) !important;
+}
+
+.poster-wrapper:hover img {
+    transform: scale(1.03) !important;
+    filter: brightness(1.1) contrast(1.05) !important;
+}
+
+/* 右上角契合度標籤 */
 .badge-score {
     position: absolute; top: 10px; right: 10px;
     background: rgba(192, 38, 45, 0.92); color: #FFFFFF;
     font-family: 'Bebas Neue', 'Noto Sans TC', sans-serif;
-    font-size: 1rem; padding: 4px 10px; border-radius: 4px;
+    font-size: 0.95rem; padding: 4px 10px; border-radius: 4px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.5); font-weight: bold;
-    letter-spacing: 1px; z-index: 2;
+    letter-spacing: 1px; z-index: 2; pointer-events: none;
+}
+
+/* 🎯 專屬「就這部了！」按鈕外框容器：疊加在海報左上角 */
+.badge-btn-overlay {
+    position: absolute !important;
+    top: 10px !important;
+    left: 10px !important;
+    z-index: 99 !important;
+}
+
+/* 強制穿透 Streamlit 結構，100% 改造按鈕外觀 */
+.badge-btn-overlay div[data-testid="stButton"] button {
+    background-color: #D9822B !important; /* 暖琥珀橘黃 */
+    border: 3px solid #8C2200 !important;  /* 經典深紅棕邊框 */
+    border-radius: 8px !important;          /* 圓角 */
+    padding: 6px 14px !important;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5) !important;
+    transition: all 0.2s ease-in-out !important;
+}
+
+.badge-btn-overlay div[data-testid="stButton"] button p {
+    color: #111111 !important;              /* 粗黑文字 */
+    font-family: 'Noto Sans TC', sans-serif !important;
+    font-size: 1rem !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.5px !important;
+    margin: 0 !important;
+}
+
+/* 🖱️ 滑鼠懸停 (Hover) 效果：變高亮黃色 + 放大與發光 */
+.badge-btn-overlay div[data-testid="stButton"] button:hover {
+    background-color: #FFC107 !important; /* 超醒目鮮黃色 */
+    border-color: #CC0000 !important;     /* 邊框變亮紅 */
+    transform: scale(1.12) !important;     /* 明顯放大 */
+    box-shadow: 0 0 15px rgba(255, 193, 7, 0.8) !important; /* 黃光醒目發光 */
+}
+
+.badge-btn-overlay div[data-testid="stButton"] button:hover p {
+    color: #000000 !important;
 }
 
 .card-title-box {
@@ -392,6 +494,15 @@ div[role="dialog"], div[data-testid="stDialog"] > div {
 }
 
 div[data-testid="stDialog"] header { display: none !important; }
+
+.dialog-title-white {
+    color: #FFFFFF !important;
+    font-size: 2rem !important;
+    font-weight: bold !important;
+    text-align: left !important;
+    margin-bottom: 5px !important;
+    line-height: 1.3 !important;
+}
 
 .poster-bg-container {
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
@@ -526,7 +637,132 @@ else:
             else:
                 st.warning("請先輸入電影名稱！")
 
-    if st.session_state.do_search and search_input.strip():
+        st.write("")
+        st.html("""
+        <style>
+        button[key="btn_no_idea_custom"] {
+            background-color: #000000 !important;
+            border: 1px solid #333947 !important;
+        }
+        button[key="btn_no_idea_custom"]:hover {
+            background-color: #161B22 !important;
+            border-color: #C0262D !important;
+        }
+        button[key="btn_no_idea_custom"] * {
+            color: #CBD5E1 !important;
+            font-size: 1.25rem !important;
+            font-weight: 600 !important;
+        }
+        </style>
+        """)
+
+        if st.button(
+            "😭 我真的想不到嗚嗚嗚",
+            key="btn_no_idea_custom",
+            use_container_width=True,
+        ):
+            st.session_state.show_random_panel = not st.session_state.get(
+                "show_random_panel", False
+            )
+
+        if st.session_state.get("show_random_panel", False):
+            st.markdown(
+                "<p style='color:#F4EEDD !important; font-size:0.95rem; margin-top:8px;'>請選擇分類或按「隨便」，直接為你開箱命定電影：</p>",
+                unsafe_allow_html=True,
+            )
+
+            genres_map = {
+                "🎭 劇情": 18,
+                "💥 動作": 28,
+                "😂 喜劇": 35,
+                "👻 恐怖": 27,
+                "🚀 科幻": 878,
+                "💕 愛情": 10749,
+            }
+
+            g_cols = st.columns(3)
+            random_selected_movie = None
+
+            for i, (g_name, g_id) in enumerate(genres_map.items()):
+                with g_cols[i % 3]:
+                    if st.button(
+                        g_name, key=f"btn_g_{g_id}", use_container_width=True
+                    ):
+                        with st.spinner("🎲 抽牌中..."):
+                            random_selected_movie = get_random_movie_by_genre(
+                                g_id
+                            )
+
+            st.write("")
+            if st.button("🎲 隨便", key="btn_random_any", use_container_width=True, type="primary"):
+                with st.spinner("🎲 隨機抽選中..."):
+                    random_selected_movie = get_random_movie_by_genre(None)
+
+            if random_selected_movie:
+                st.session_state.selected_movie_info = random_selected_movie
+                st.session_state.do_search = False
+                st.session_state.show_recommend_section = False
+
+    # 展示「隨機抽中的電影」
+    if st.session_state.get("selected_movie_info") and not st.session_state.do_search:
+        movie_info = st.session_state.selected_movie_info
+        st.markdown("<br>", unsafe_allow_html=True)
+        _, info_col, _ = st.columns([1, 3, 1])
+        with info_col:
+            st.markdown(f"### 🎲 抽中了：{movie_info['title']}")
+            c1, c2 = st.columns([1, 1.8])
+            with c1:
+                # 將海報與按鈕置於同一父級 wrapper 確保精準定位
+                st.markdown('<div class="poster-card-wrapper">', unsafe_allow_html=True)
+                st.markdown(
+                    f"""
+                    <div class="poster-container">
+                        <div class="poster-wrapper">
+                            <img src="{movie_info['poster']}">
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+                
+                # 專屬遮罩層 +Streamlit 原生按鈕
+                st.markdown('<div class="badge-btn-overlay">', unsafe_allow_html=True)
+                if st.button("就這部了！", key=f"btn_pick_random_poster_{movie_info['id']}"):
+                    show_selection_success_dialog(movie_info['title'])
+                st.markdown('</div></div>', unsafe_allow_html=True)
+
+            with c2:
+                st.markdown(
+                    f"**🌐 電影原名：** {movie_info['original_title']}"
+                )
+                st.markdown(
+                    f"**⭐ TMDb 評分：** {movie_info['vote_average']} / 10"
+                )
+                st.markdown(f"**⏱️ 片長：** {movie_info['runtime']}")
+                st.markdown(f"**🏷️ 類型：** {movie_info['genres']}")
+                st.markdown(f"**🎬 導演：** {movie_info['director']}")
+                st.markdown(f"**👥 主要演員：** {movie_info['actors']}")
+                st.markdown(
+                    f"**📺 台灣串流：** {movie_info['providers']}"
+                )
+                st.markdown("**📝 劇情簡介：**")
+                st.write(movie_info["overview"])
+
+            st.markdown("<br>", unsafe_allow_html=True)
+            if st.button(
+                "🎥 RECOMMEND SIMILAR FILMS",
+                key="btn_rec_similar_random",
+                use_container_width=True,
+                type="primary",
+            ):
+                st.session_state.show_recommend_section = True
+                st.session_state.current_recommendations = get_recommendations(
+                    movie_info["id"], source_movie=movie_info
+                )
+                st.session_state.refresh_count = 0
+                st.rerun()
+
+    elif st.session_state.do_search and search_input.strip():
         search_results = search_movie(search_input.strip())
 
         if not search_results:
@@ -545,19 +781,32 @@ else:
                 )
                 selected_id = options[selected_option]
 
-            # 更新選取的電影資訊至 session_state
             movie_info = get_movie_details(selected_id)
             st.session_state.selected_movie_info = movie_info
 
             st.markdown("<br>", unsafe_allow_html=True)
 
-            # 主電影詳細資訊欄位
             _, info_col, _ = st.columns([1, 3, 1])
             with info_col:
                 st.markdown(f"### 🎬 {movie_info['title']}")
                 c1, c2 = st.columns([1, 1.8])
                 with c1:
-                    st.image(movie_info["poster"], use_container_width=True)
+                    st.markdown('<div class="poster-card-wrapper">', unsafe_allow_html=True)
+                    st.markdown(
+                        f"""
+                        <div class="poster-container">
+                            <div class="poster-wrapper">
+                                <img src="{movie_info['poster']}">
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown('<div class="badge-btn-overlay">', unsafe_allow_html=True)
+                    if st.button("就這部了！", key=f"btn_pick_search_poster_{movie_info['id']}"):
+                        show_selection_success_dialog(movie_info['title'])
+                    st.markdown('</div></div>', unsafe_allow_html=True)
+
                 with c2:
                     st.markdown(
                         f"**🌐 電影原名：** {movie_info['original_title']}"
@@ -579,6 +828,7 @@ else:
 
                 if st.button(
                     "🎥 RECOMMEND SIMILAR FILMS",
+                    key="btn_rec_similar_search",
                     use_container_width=True,
                     type="primary",
                 ):
@@ -589,102 +839,110 @@ else:
                     st.session_state.refresh_count = 0
                     st.rerun()
 
-            # === RECOMMENDED FILMS 推薦區塊 ===
-            if st.session_state.show_recommend_section:
-                st.markdown("<br><hr>", unsafe_allow_html=True)
+    # === RECOMMENDED FILMS 推薦區塊 ===
+    if st.session_state.show_recommend_section:
+        st.markdown("<br><hr>", unsafe_allow_html=True)
 
-                st.markdown('<div id="rec-target"></div>', unsafe_allow_html=True)
+        st.markdown('<div id="rec-target"></div>', unsafe_allow_html=True)
 
-                components.html(
-                    """
-                    <script>
-                        setTimeout(function() {
-                            var element = window.parent.document.getElementById("rec-target");
-                            if (element) {
-                                element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            }
-                        }, 100);
-                    </script>
-                    """,
-                    height=0,
-                )
+        components.html(
+            """
+            <script>
+                setTimeout(function() {
+                    var element = window.parent.document.getElementById("rec-target");
+                    if (element) {
+                        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                }, 100);
+            </script>
+            """,
+            height=0,
+        )
 
-                st.markdown(
-                    '<div class="recommend-header-title">SELECTED RECOMMENDATIONS</div>',
-                    unsafe_allow_html=True,
-                )
+        st.markdown(
+            '<div class="recommend-header-title">SELECTED RECOMMENDATIONS</div>',
+            unsafe_allow_html=True,
+        )
 
-                recommendations = st.session_state.current_recommendations
+        recommendations = st.session_state.current_recommendations
 
-                if not recommendations:
-                    st.info("暫無推薦項目。")
-                else:
-                    st.markdown('<div class="film-appear">', unsafe_allow_html=True)
-                    rec_cols = st.columns(3)
-                    for idx, rec in enumerate(recommendations):
-                        with rec_cols[idx % 3]:
-                            st.markdown(
-                                f"""
-                                <div class="poster-wrapper">
-                                    <div class="badge-score">🔥 {rec['match_score']}% 契合</div>
-                                    <img src="{rec['poster']}">
-                                </div>
-                                """,
-                                unsafe_allow_html=True,
-                            )
+        if not recommendations:
+            st.info("暫無推薦項目。")
+        else:
+            st.markdown('<div class="film-appear">', unsafe_allow_html=True)
+            rec_cols = st.columns(3)
+            for idx, rec in enumerate(recommendations):
+                with rec_cols[idx % 3]:
+                    st.markdown('<div class="poster-card-wrapper">', unsafe_allow_html=True)
+                    st.markdown(
+                        f"""
+                        <div class="poster-container">
+                            <div class="poster-wrapper">
+                                <div class="badge-score">🔥 {rec['match_score']}% 契合</div>
+                                <img src="{rec['poster']}">
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
 
-                            st.markdown(
-                                f'<div class="card-title-box"><h4>{rec["title"]}</h4></div>',
-                                unsafe_allow_html=True,
-                            )
-                            st.markdown(
-                                f'<div class="card-tag-box">📌 {rec["match_reason"]}</div>',
-                                unsafe_allow_html=True,
-                            )
+                    st.markdown('<div class="badge-btn-overlay">', unsafe_allow_html=True)
+                    if st.button("就這部了！", key=f"btn_pick_top_{rec['id']}"):
+                        show_selection_success_dialog(rec['title'])
+                    st.markdown('</div></div>', unsafe_allow_html=True)
 
-                            if rec["provider_icons"]:
-                                icons_html = "".join(
-                                    [
-                                        f'<img src="{url}" class="provider-icon">'
-                                        for url in rec["provider_icons"][:4]
-                                    ]
-                                )
-                                st.markdown(
-                                    f'<div class="provider-icons-row"><span style="font-size:0.8rem; color:#94A3B8;">可看平台：</span>{icons_html}</div>',
-                                    unsafe_allow_html=True,
-                                )
-                            else:
-                                st.markdown(
-                                    '<div class="provider-icons-row"><span style="font-size:0.8rem; color:#64748B;">暫無串流資訊</span></div>',
-                                    unsafe_allow_html=True,
-                                )
+                    st.markdown(
+                        f'<div class="card-title-box"><h4>{rec["title"]}</h4></div>',
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(
+                        f'<div class="card-tag-box">📌 {rec["match_reason"]}</div>',
+                        unsafe_allow_html=True,
+                    )
 
-                            if st.button(
-                                "VIEW MORE",
-                                key=f"btn_rec_detail_{rec['id']}",
-                                use_container_width=True,
-                                type="secondary",
-                            ):
-                                show_movie_detail_modal(rec)
+                    if rec["provider_icons"]:
+                        icons_html = "".join(
+                            [
+                                f'<img src="{url}" class="provider-icon">'
+                                for url in rec["provider_icons"][:4]
+                            ]
+                        )
+                        st.markdown(
+                            f'<div class="provider-icons-row"><span style="font-size:0.8rem; color:#94A3B8;">可看平台：</span>{icons_html}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(
+                            '<div class="provider-icons-row"><span style="font-size:0.8rem; color:#64748B;">暫無串流資訊</span></div>',
+                            unsafe_allow_html=True,
+                        )
 
-                    st.markdown("</div>", unsafe_allow_html=True)
+                    if st.button(
+                        "VIEW MORE",
+                        key=f"btn_rec_detail_{rec['id']}",
+                        use_container_width=True,
+                        type="secondary",
+                    ):
+                        show_movie_detail_modal(rec)
 
-                    # 不滿意換一批機制
-                    st.markdown("<br>", unsafe_allow_html=True)
-                    _, refresh_col, _ = st.columns([1, 1, 1])
-                    with refresh_col:
-                        if st.button(
-                            "不滿意嗎？換一批！",
-                            use_container_width=True,
-                            type="primary",
-                        ):
-                            st.session_state.refresh_count += 1
+            st.markdown("</div>", unsafe_allow_html=True)
 
-                            if st.session_state.refresh_count >= 3:
-                                show_warning_dialog()
-                            else:
-                                current_source = st.session_state.selected_movie_info
-                                st.session_state.current_recommendations = get_recommendations(
-                                    current_source["id"], source_movie=current_source
-                                )
-                                st.rerun()
+            st.markdown("<br>", unsafe_allow_html=True)
+            _, refresh_col, _ = st.columns([1, 1, 1])
+            with refresh_col:
+                if st.button(
+                    "不滿意嗎？換一批！",
+                    key="btn_refresh_recommendations",
+                    use_container_width=True,
+                    type="primary",
+                ):
+                    st.session_state.refresh_count += 1
+
+                    if st.session_state.refresh_count >= 3:
+                        show_warning_dialog()
+                    else:
+                        current_source = st.session_state.selected_movie_info
+                        st.session_state.current_recommendations = get_recommendations(
+                            current_source["id"], source_movie=current_source
+                        )
+                        st.rerun()
